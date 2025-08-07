@@ -14,7 +14,7 @@ library(SummarizedExperiment)
 
 # }
 
-fetch_GEO_data <- function(geo_ID){
+fetch_GEO_data <- function(geo_ID,data_folder){
     # Get the datasets we need
 # # define all dataset to be used
 # geo_datasets <- list(
@@ -25,7 +25,7 @@ fetch_GEO_data <- function(geo_ID){
     # current_geo is the GEO id of the dataset
     current_geo <- geo_ID
     
-    out_dir <- paste0("/data/resources/GEO/",current_geo)
+    out_dir <- paste0(data_folder,"/",current_geo)
     if (!dir.exists(out_dir)){
         dir.create(out_dir, recursive=T)
     }

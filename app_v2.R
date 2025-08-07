@@ -29,17 +29,30 @@ library(furrr)
 library(stringi)
 # library("optparse")
 library(data.table)
+############################################3
+#Define default paths
+# Resources
+default_resources_path <- "./data/GEO/"
+# Saved analyses
+default_saved_analyses_path <- "./saved_analyses/"
+#Custom analyses
+default_analyses_path <- "./analyses_scripts/"
+############################################3
 
-#lista di file con nomi personalizzati
-file_list <- list(
-  "NAFLD - GSE135251" = "GSE135251.R",
-  "NAFLD_Stage - GSE135251" = "GSE135251_Stage.R",
-  "NAFLD_female - GSE135251" = "GSE135251_female.R",
-  "NAFLD_male - GSE135251" = "GSE135251_male.R",
-  "LIVER CANCER - GSE144269" = "GSE144269.R",
-  "LIVER CANCER - GSE144269 - NBNC" = "GSE144269_NBNC_analyses.R",
-  "HCC - GSE113617" = "GSE113617.R"
-)
+#Get all the scripts from the default analysis script folder
+file_list <- setNames(as.list(list.files(default_analyses_path, pattern="*.R",full.names=TRUE)),
+                        gsub('\\.R','',list.files(default_analyses_path, pattern="*.R")))
+
+# Create a named list matching script names
+# file_list <- list(
+#   "NAFLD - GSE135251" = paste0(default_analyses_path,"GSE135251.R"),
+#   "NAFLD_Stage - GSE135251" = paste0(default_analyses_path,"GSE135251_Stage.R"),
+#   "NAFLD_female - GSE135251" = paste0(default_analyses_path,"GSE135251_female.R"),
+#   "NAFLD_male - GSE135251" = paste0(default_analyses_path,"GSE135251_male.R"),
+#   "LIVER CANCER - GSE144269" = paste0(default_analyses_path,"GSE144269.R"),
+#   "LIVER CANCER - GSE144269 - NBNC" = paste0(default_analyses_path,"GSE144269_NBNC_analyses.R"),
+#   "HCC - GSE113617" = paste0(default_analyses_path,"GSE113617.R")
+# )
 
 # TODO: fix the "preloaded" signature path definition
 signatures_path <- "./signatures_lists/"
@@ -89,6 +102,33 @@ signatures_info <- c(
 )
 
 dataset_info <- list(
+  "GSE135251" = list(
+    paragraph1 = "Public on Dec 03, 2020 - TRANSCRIPTOMIC PROFILING ACROSS THE SPECTRUM OF NON-ALCOHOLIC FATTY LIVER DISEASE",
+    paragraph2 = "Homo Sapiens",
+    paragraph3 = "Expression profiling by high throughput sequencing",
+    paragraph4 = "The pathophysiological mechanisms that drive non-alcoholic fatty liver disease (NAFLD) progression remain poorly understood. This multicenter study characterized the transcriptional changes that occur as liver disease progresses. 216 snap frozen liver biopsies, comprising 206 NAFLD cases with different fibrosis stages and 10 controls were studied. Samples underwent high-throughput RNA sequencing. This study provides novel insights into transcriptional changes during liver disease evolution and progression as well as proof of principle that transcriptomic changes reveal potentially tractable biomarkers for NAFLD fibrosis. 216 snap-frozen biopsies were processed for RNA sequencing on the Illumina NextSeq 500 system.",
+    paragraph5 = "Govaere O, Cockell S, Tiniakos D, Queen R et al. Transcriptomic profiling across the nonalcoholic fatty liver disease spectrum reveals gene signatures for steatohepatitis and fibrosis. Sci Transl Med 2020 Dec 2;12(572). PMID: 33268509. Pfister D, Núñez NG, Pinyol R, Govaere O et al. NASH limits anti-tumour surveillance in immunotherapy-treated HCC. Nature 2021 Apr;592(7854):450-456. PMID: 33762733."
+  ),
+  "GSE144269" = list(
+    paragraph1 = "Public on Aug 04, 2020 - The genomic landscape of Mongolian hepatocellular carcinoma",
+    paragraph2 = "Homo Sapiens",
+    paragraph3 = "Expression profiling by high throughput sequencing",
+    paragraph4 = "Mongolia has the highest reported incidence of (and mortality from) hepatocellular carcinoma (HCC) in the world. This is the first molecular study aiming to characterize the genomic landscape of Mongolian HCC. Paired tumor/non-tumor liver tissue samples from a cohort of 76 hepatocellular carcinoma patients undergoing surgery between 2015 and 2016 at the National Cancer Center of Mongolia were sequenced with RNA-Seq and Whole Exome Sequencing (WES). This submission consists of 140 RNA-seq samples from 70 HCC tumors and matched nontumor tissue. Due to patient privacy concerns, patient phenotype and WES data has been submitted to dbGaP under accession phs002000.v1.p1.",
+    paragraph5 = "Candia J, Bayarsaikhan E, Tandon M, Budhu A et al. The genomic landscape of Mongolian hepatocellular carcinoma. Nat Commun 2020 Sep 1;11(1):4383. PMID: 32873799."
+  ),
+  "GSE113617" = list(
+    paragraph1 = "Public on Apr 01, 2022 - RNA biotype-associated molecular classification in hepatitis B-related hepatocellular carcinoma",
+    paragraph2 = "Homo Sapiens",
+    paragraph3 = "Expression profiling by high throughput sequencing",
+    paragraph4 = "Recent advance of RNA-seq technology enabled us to profile the diverse variations of RNA transcripts precisely, including the variants from alternative splicing as well as non-coding transcripts. Here, by performing transcriptome profiling including coding and noncoding transcripts, we identify four molecular subtypes of hepatitis B-related hepatocellular carcinoma (HCC) patients that are characterized by enriched expression of the RNA biotypes of noncoding (NC) and immune-related transcripts (IM) (i.e., IM+NC+, IM-NC+, IM+NC-, IM-NC-). The subtype IM+NC+ shows better prognostic outcome, while the subtype IM+NC- shows the worst prognostic outcome, respectively. Further interrogation of the subtypes identifies long noncoding transcripts (i.e., LINC00844, C3P1, and TRPG1-AS1) as well as an alternatively spliced event of USO1 that play pivotal roles in HCC progression. In addition, we report an oncogenic fusion transcript SLC39A14-PIWIL2 that promotes an aggressive phenotype of HCC. Our comprehensive and systematic analysis of HCC transcriptome identify RNA biotype-based molecular classification, revealing novel driver transcriptome variants that can be potential biomarkers and/or therapeutic targets for precision medicine. Transcriptome profiling from 68 cases of HCC tissues and 10 adjacent non-tumoral tissues were performed. Four subtypes: S1: IM+NC+ S2: IM-NC+ S3: IM+NC- S4: IM-NC-."
+  ),
+  "GSE130970" = list(
+    paragraph1 = "Public on Aug 15, 2019 - Gene expression predicts histological severity and reveals distinct molecular profiles of nonalcoholic fatty liver disease",
+    paragraph2 = "Homo Sapiens",
+    paragraph3 = "Expression profiling by high throughput sequencing",
+    paragraph4 = "Transcriptomic analysis of liver biopsies that cover the spectrum of nonalcoholic fatty liver disease reveals genes that are progressively regulated over the course of the disease. This study demonstrates that progressive changes in expression of these genes can be used to approximate the histological grade of a liver biopsy. Furthermore, the relative progression profiles of these disease-responsive genes are shown to be distinct across patient biopsies. This observation suggests that there may be distinct biological processes that drive disease progression across individuals. This dataset contains transcriptomic profiles of 78 distinct human liver biopsies. Of these, 6 are histologically normal, and 72 cover the full spectrum of nonalcoholic fatty liver disease (NAFLD activity score 0-6, fibrosis stage 0-4).",
+    paragraph5 = "    Hoang SA, Oseini A, Feaver RE, Cole BK et al. Gene Expression Predicts Histological Severity and Reveals Distinct Molecular Profiles of Nonalcoholic Fatty Liver Disease. Sci Rep 2019 Aug 29;9(1):12541. PMID: 31467298"
+  ),
   "NAFLD - GSE135251" = list(
     paragraph1 = "Public on Dec 03, 2020 - TRANSCRIPTOMIC PROFILING ACROSS THE SPECTRUM OF NON-ALCOHOLIC FATTY LIVER DISEASE",
     paragraph2 = "Homo Sapiens",
@@ -210,10 +250,15 @@ ui <- dashboardPage(
                fluidRow(
                  column(6,
                         tags$h4("Select test condition and other covariates: (the last variable selected will be used as test condition)"),
-                        uiOutput("custom_design"),
+                        div(style="display: inline-block",
+                          uiOutput("custom_design")),
                         # checkboxInput("set_reference", "Select reference value", FALSE),
                         # ags$h5("Write the value of the reference condition"),
-                        uiOutput("reference_condition"),
+                        div(style="display: inline-block",
+                          uiOutput("reference_condition")),
+                        div(style="display: inline-block",
+                          uiOutput("lfcthr")
+                          ),
                         tags$br(),
                         actionButton(inputId = "do",
                                      label = "Run the analysis"
@@ -278,6 +323,9 @@ server <- function(input, output, session) {
   source("functions/get_GEO_data.R")
   source("functions/converter.R")
   source("functions/signature_analysis.R")
+  source("functions/custom_plots.R")
+  source("functions/custom_normalizations.R")
+  source("functions/color_selector.R")
 
   # set a reactive value to be used to select the analysis workflow using am actionButton
   c_wf <- reactiveValues(wf_selected = NULL)
@@ -337,7 +385,11 @@ server <- function(input, output, session) {
       #define the selection box for the values of the condition variable to be tested 
       output$reference_condition <- renderUI({
         textInput("reference_condition","Reference condition",placeholder = "Write the value of the reference condition")
-      })       
+      })
+      output$lfcthr <- renderUI({
+        textInput("lfcthr","Log2FoldChange threshold (default: 0.6)",value = 0.6)
+      })
+             
 
       output$metaData <- renderDT({
         
@@ -404,20 +456,20 @@ server <- function(input, output, session) {
         selectInput("custom_design", "Select the Design of your analysis", choices = selected_variables)
       })
       
-      pca_plot <- createPCAPlot(dds)
+      pca_plot <- createPCAPlot(current_dds,current_variable)
       
       # Rendering the PCA plot
       output$PCA_ANALYSIS <- renderPlot({
         pca_plot
       }, height = 600, width = 600)
       
-      heatmap <- generateHeatmap(data, annotation, annotation_colors, colorbar)
+      heatmap <- generateHeatmap(topVarGenes_table, annotation, annotation_colors, colorbar)
       
       output$HEATMAP_ANALYSIS <- renderPlot({
         heatmap
       }, height = 600, width = 600)
       
-      volcano_plot <- generateVolcanoPlot(res)
+      volcano_plot <- generateVolcanoPlot(current_dds.res)
       
       output$VOLCANO_PLOT_ANALYSIS <- renderPlot({
         volcano_plot
@@ -444,9 +496,9 @@ server <- function(input, output, session) {
       output$RESULTS <- renderDataTable({
         # Estrai i risultati da 'res' e crea un dataframe
         res_df <- data.frame(
-          Gene = rownames(res), 
-          Log2FC = res$log2FoldChange,
-          PValue = res$pvalue
+          Gene = rownames(current_dds.res), 
+          Log2FC = current_dds.res$log2FoldChange,
+          PValue = current_dds.res$pvalue
           # add your favorite columns
         )
         
@@ -484,20 +536,20 @@ server <- function(input, output, session) {
       
       
       observe({
-        updateSelectInput(session, "selected_gene", choices = rownames(dds))
+        updateSelectInput(session, "selected_gene", choices = rownames(current_dds))
       })
       
       observeEvent(input$selected_gene, {
         req(input$selected_gene)
-        gene_boxplot <- generateGeneBoxplot(dds, input$selected_gene)
+        gene_boxplot <- generateGeneBoxplot(current_dds, input$selected_gene)
         
         output$GENE_BOXPLOT <- renderPlot({
           gene_boxplot
         })
       })
-      updateSelectizeInput(session, "selected_gene", choices = rownames(res))
+      updateSelectizeInput(session, "selected_gene", choices = rownames(current_dds.res))
       
-      heatmap2 <- heatmap_DE(sampleDistMatrix)
+      heatmap2 <- heatmap_DE(sampleDistMatrix, sampleDists)
       
       output$HEATMAP <- renderPlot({
         heatmap2
@@ -557,7 +609,7 @@ server <- function(input, output, session) {
       
       observeEvent(input$reset_button, {
         # Reset the heatmap
-        heatmap <- generateHeatmap(data, annotation, annotation_colors, colorbar)
+        heatmap <- generateHeatmap(topVarGenes_table, annotation, annotation_colors, colorbar)
         
         output$HEATMAP_ANALYSIS <- renderPlot({
           heatmap
@@ -577,8 +629,8 @@ server <- function(input, output, session) {
                          "Heatmap" = heatmap,
                          "PCA" = pca_plot,
                          "Volcano Plot" = volcano_plot,
-                         "Heatmap DE" = heatmap2,
-                         "Box Plot" = generateGeneBoxplot(dds, input$selected_gene),
+                         "Correlation Heatmap" = heatmap2,
+                         "Box Plot" = generateGeneBoxplot(current_dds, input$selected_gene),
                          "Signatures Heatmap" = generateHeatmap_genes(counts_matrix, genes_of_interest),
           )
           png(file, width = 1200, height = 800, res = 150)
@@ -594,7 +646,7 @@ server <- function(input, output, session) {
         if (input$custom_design == "Stage") {
           source("GSE135251_Stage.R")
           
-          pca_plot1 <- createPCAPlot2(dds)
+          pca_plot1 <- createPCAPlot2(current_dds)
           
         }
       })
