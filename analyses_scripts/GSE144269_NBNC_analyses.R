@@ -18,19 +18,24 @@ library(viridis)
 set.seed(42)
 
 #################################################################
-# Check if objects are already stored
-# Load stored objects if they exist
-if (file.exists(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBNC_analyses.RData"))) {
-  load(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBNC_analyses.RData"))
-} else {
-  # now we need to grab the button that we pressed
-  if(c_wf$wf_selected== "load_meta_data_only"){
+current_geo_dataset <- "GSE144269"
+# now we need to grab the button that we pressed
+if(c_wf$wf_selected== "load_meta_data_only"){
+  # Check if objects are already stored
+  # Load stored objects if they exist
+  if (file.exists(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_metaData.RData"))) {
+    print("Loading cached metadata")
+    load(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_metaData.RData"))
+  } else {
     #we clicked on the load meta data button, so we just want to have a look at the meta data available to define the design formula and then run the analysis
     # get supplementary files from GEO
-    current_geo_dataset <- "GSE144269"
     print("Loading metadata")
    
-    current_geo_dataset.data <- fetch_GEO_data(current_geo_dataset,paste0(default_resources_path))
+    if (file.exists(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_geo_raw_data.RData"))) {
+      load(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_geo_raw_data.RData"))
+    } else {
+      current_geo_dataset.data <- fetch_GEO_data(current_geo_dataset,paste0(default_resources_path))
+    }
 
     #  Get some clinical information/samples information
     current_pheno.data <- colData(current_geo_dataset.data)
@@ -77,13 +82,31 @@ if (file.exists(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBN
     # define the metadata to show
     selected_colData <- metaData
 
-  } else if (c_wf$wf_selected == "full_analysis") {
+    #save meta data processing locally
+    save(metaData,selected_variables,selected_colData,
+        file = paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_metaData.RData"))
 
+    save(current_geo_dataset.data,
+        file = paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_geo_raw_data.RData"))
+    
+  }
+
+} else if (c_wf$wf_selected == "full_analysis") {
+  # Check if objects are already stored
+  if (file.exists(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_analyses.RData"))) {
+  # Load stored objects if they exist
+    print("Loading cached analyses results")
+    load(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_analyses.RData"))
+  } else {
     # Perform the analysis if objects are not stored
     print("Running full analysis")
     # get supplementary files from GEO
-    current_geo_dataset <- "GSE144269"
-    current_geo_dataset.data <- fetch_GEO_data(current_geo_dataset,paste0(default_resources_path))
+    #avoid downloading data if we already loaded the meta data or run the analyses 
+    if (file.exists(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_geo_raw_data.RData"))) {
+      load(paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_geo_raw_data.RData"))
+    } else {
+      current_geo_dataset.data <- fetch_GEO_data(current_geo_dataset,paste0(default_resources_path))
+    }
 
     #  Get some clinical information/samples information
     current_pheno.data <- colData(current_geo_dataset.data)
@@ -204,6 +227,28 @@ if (file.exists(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBN
     #we also want to apply the log fold change shrink method
     current_dds.shrink_res <- lfcShrink(current_dds,res=current_dds.res, contrast=current_contrast, type="ashr")
 
+    # Add the Gene symbol column, assuming that all the results are with ENSEMBL gene ids 
+    current_dds.res_df <- add_column(as.data.frame(current_dds.res),gene_id =row.names(as.data.frame(current_dds.res)),.before =1 )
+    # Standard results
+    current_dds.res_df <-(merge(current_dds.res_df,geneid2symbol_ENSG, by.x="gene_id", by.y="ensembl_gene_id",all.x=TRUE)[,c(1,8,2,3,4,5,6,7)])
+    rownames(current_dds.res_df) <- current_dds.res_df$gene_id
+
+    # LFC06 filtered results
+    current_dds.resLFC06_df <- add_column(as.data.frame(current_dds.resLFC06),gene_id =row.names(as.data.frame(current_dds.resLFC06)),.before =1 )
+    current_dds.resLFC06_df <-(merge(current_dds.resLFC06_df,geneid2symbol_ENSG, by.x="gene_id", by.y="ensembl_gene_id",all.x=TRUE)[,c(1,8,2,3,4,5,6,7)])
+    rownames(current_dds.resLFC06_df) <- current_dds.resLFC06_df$gene_id
+
+    # LFC shrinked results
+    current_dds.shrink_res_df <- add_column(as.data.frame(current_dds.shrink_res),gene_id =row.names(as.data.frame(current_dds.shrink_res)),.before =1 )
+    current_dds.shrink_res_df <-(merge(current_dds.shrink_res_df,geneid2symbol_ENSG, by.x="gene_id", by.y="ensembl_gene_id",all.x=TRUE)[,c(1,7,2,3,4,5,6)])
+    rownames(current_dds.shrink_res_df) <- current_dds.shrink_res_df$gene_id
+
+    # add the gene symbols also to all deseq objects.
+    rowData(current_dds.vsd)$ensembl_gene_id <- rownames(rowData(current_dds.vsd))
+    rowData(current_dds.vsd)$symbol <- left_join(as.data.frame(rowData(current_dds.vsd)),geneid2symbol_ENSG,by = c("ensembl_gene_id" = "ensembl_gene_id")) %>% dplyr::pull(symbol)
+
+    rowData(current_dds)$ensembl_gene_id <- rownames(rowData(current_dds))
+    rowData(current_dds)$symbol <- left_join(as.data.frame(rowData(current_dds)),geneid2symbol_ENSG,by = c("ensembl_gene_id" = "ensembl_gene_id")) %>% dplyr::pull(symbol)
     #is useful for visualization and ranking of genes. It is more useful visualize the MA-plot for the shrunken log2 fold changes, 
     #which remove the noise associated with log2 fold changes from low count genes without requiring arbitrary filtering thresholds.
     counts_matrix <- counts(current_dds)
@@ -240,18 +285,12 @@ if (file.exists(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBN
     case <- colData(current_dds)$sample_id[colData(current_dds)[,c(current_variable)] == ref_state]
     control <- colData(current_dds)$sample_id[colData(current_dds)[,c(current_variable)] == state_2]
     
-    # # Debugging: Check if the sample names match
-    # print("Control samples:")
-    # print(control)
-    # print("Case samples:")
-    # print(case)
-    
-    # Get normalize counts for heatmaps 
-    normalized_counts <- counts(current_dds.vsd)
+    # Get normalized counts for heatmaps 
+    normalized_counts <- assay(current_dds.vsd)
     # normalized_counts <- counts(current_dds.vsd, normalized=TRUE)
     
     # Extract CPM
-    browser()
+    # browser()
     cpm <- cpm(current_dds)
 
     # Subset the data to keep only the top 10000 most variable genes
@@ -283,31 +322,27 @@ if (file.exists(paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBN
 
     # # Define the color scheme for the heatmap
     # colorbar <- colorRampPalette(colors = c("blue", "blue1", "blue2", "black", "yellow2", "yellow1", "yellow"))(100)
-    
     colNames <- colnames(selected_colData)
 
+    # Assuming 'current_dds.shrink_res' is your DESeq2 results object
+    # generateVolcanoPlot(current_dds.shrink_res, title = 'Volcano Plot', subtitle = 'DE Analysis (L2FC shrinked)', caption = 'DESeq2 Results')
+    generateVolcanoPlot(current_dds.shrink_res_df, title = 'Volcano Plot', subtitle = 'DE Analysis (L2FC shrinked)', caption = 'DESeq2 Results')
+
     # Save the objects we need to recover analyses results
-    # save(metaData,selected_variables,raw_current_dds,current_dds,
-    #     current_dds.res,current_dds.resLFC06,current_dds.shrink_res,
-    #     counts_matrix,
-    #     # sampleDists,
-    #     sampleDistMatrix,
-    #     colNames,
-    #     normalized_counts,
-    #     control,
-    #     samples,
-    #     annotation,
-    #     annotation_colors,
-    #     colorbar,
-    #     cpm,
-    #     data, selected_colData, file = paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBNC_analyses.RData"))
-
-    save.image(file = paste0(default_saved_analyses_path,"stored_objects_GSE144269_NBNC_analyses.RData"))
-    # generate plots
-    # pca_plot <- createPCAPlot(current_dds,current_variable)
-    # print(pca_plot)
-
-    # Assuming 'res' is your DESeq2 results object
-    generateVolcanoPlot(current_dds.shrink_res, title = 'Volcano Plot', subtitle = 'DE Analysis (L2FC shrinked)', caption = 'DESeq2 Results')
+    save(metaData,selected_variables,current_variable,raw_current_dds,current_dds,current_dds.vsd,
+        ref_state, state_2,current_dds.res,current_dds.resLFC06,current_dds.shrink_res,topVarGenes_table,
+        current_dds.res_df,current_dds.resLFC06_df,current_dds.shrink_res_df,
+        counts_matrix,
+        sampleDists,
+        sampleDistMatrix,
+        colNames,
+        normalized_counts,
+        control,
+        samples,
+        annotation,
+        annotation_colors,
+        # colorbar,
+        cpm,
+        selected_colData, file = paste0(default_saved_analyses_path,"stored_objects_",current_geo_dataset,"_NBNC_analyses.RData"))
   }
 }

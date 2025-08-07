@@ -137,7 +137,7 @@ generateVolcanoPlot <- function(res, title = 'Volcano Plot', subtitle = 'Differe
     res,
     lab = rownames(res),
     x = 'log2FoldChange',
-    y = 'pvalue',
+    y = 'padj',
     xlim = c(-10, 10),
     legendPosition = "right",
     legendIconSize = 3,
@@ -159,28 +159,37 @@ heatmap_DE <- function(sampleDistMatrix,sampleDists){
     main = "Sample by sample correlation distance based on gene expression")
 }
 
-# function to generate boxplot for genes
-generateGeneBoxplot <- function(cpm, gene_symbols) {
+# function to generate boxplot for genes using CPM
+generateGeneBoxplot <- function(data, gene_symbols, current_variable, reference_state, alt_state) {
+  # data is a DESeqDataSet object
+  # data <- current_dds
+  # gene_symbols <- input$selected_gene
   # Extract expression values for the specified genes
-  gene_expression <- counts(cpm)[gene_symbols, , drop = FALSE]
-  
+  # gene_expression <- cpm(data, normalized=TRUE)[gene_symbols, , drop = FALSE]
+  gene_expression <- assay(data)[gene_symbols, , drop = FALSE]
+  # gene_expression <- cpm[gene_symbols, , drop = FALSE]
+  # extract gene names using the ESN gene IDs
+  # browser()
+  gene_names <- (rowData(data)[gene_symbols, , drop = FALSE])$symbol
   # Create a data frame for plotting
   plot_data <- data.frame(
-    Gene = rep(gene_symbols, each = ncol(gene_expression)),
-    Condition = rep(colData(cpm)$tissues_subtype, times = length(gene_symbols)),
+    Gene = rep(gene_names, each = ncol(gene_expression)),
+    Condition = rep(colData(data)[,current_variable], times = length(gene_symbols)),
     Expression = as.vector(t(gene_expression))
   )
   
   # Adjust the number of columns in facet_wrap based on the number of selected genes
   num_cols <- length(gene_symbols)
-  
+  #define custom colors by current condition
+  custom_fill_colors <- c(col_pop(reference_state), col_pop(alt_state))
+  names(custom_fill_colors) <- c(reference_state,alt_state)
   # Plotting boxplot
   gene_boxplot <- ggplot(plot_data, aes(x = Condition, y = Expression, fill = Condition)) +
     geom_boxplot() +
     facet_wrap(~ Gene, ncol = num_cols, scales = "free_y") + # Separate plots for each gene
-    labs(x = "Condition", y = "Expression", title = "Expression of Selected Genes by Condition") +
+    labs(x = "Condition", y = "Expression (VST normalized)", title = "Expression of Selected Genes by Condition") +
     theme_minimal() +
-    scale_fill_manual(values = c("blue", "red")) +
+    scale_fill_manual(values = custom_fill_colors) +
     theme(
       plot.title = element_text(size = 20, face = "bold"),    # Title font size
       axis.title.x = element_text(size = 14),                 # X-axis title font size

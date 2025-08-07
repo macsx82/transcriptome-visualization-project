@@ -173,7 +173,6 @@ dataset_info <- list(
 )
 
 # UI
-
 ui <- dashboardPage(
   # Dashboard title:
   dashboardHeader(
@@ -299,7 +298,8 @@ ui <- dashboardPage(
       
       tabPanel("BOXPLOTs",
                fluidPage(
-                 selectInput("selected_gene", "Select Gene(s):", choices = NULL, multiple = TRUE),
+                 # selectInput("selected_gene", "Select Gene(s):", choices = NULL, multiple = TRUE),
+                 selectizeInput("selected_gene", "Select Gene(s):", choices = NULL, multiple = TRUE,options = list(placeholder = 'Select one or more genes by name')),
                  plotOutput("GENE_BOXPLOT", width = "100%")
                )
       ),
@@ -314,8 +314,7 @@ ui <- dashboardPage(
   )
 )
 
-# Server logic
-
+# SERVER
 # Define server logic
 server <- function(input, output, session) {
   
@@ -326,6 +325,18 @@ server <- function(input, output, session) {
   source("functions/custom_plots.R")
   source("functions/custom_normalizations.R")
   source("functions/color_selector.R")
+  source("functions/create_biomart_gene_id_conversion_tables.R")
+
+  #########################################################################################################
+  # Get gene info from biomaRt. Since these are standard names, we can define the objects here in the wrapper and than use them in the called script
+  conversion_tables <- biomartConversionTables("./resources")
+  genes <- conversion_tables[[1]]
+  genes_aliasSymbol <- conversion_tables[[2]]
+  geneid2symbol_ENSG <- genes[,c(1,5)]
+  colnames(geneid2symbol_ENSG) <- c("symbol","ensembl_gene_id")
+  rm(conversion_tables)
+  #########################################################################################################
+
 
   # set a reactive value to be used to select the analysis workflow using am actionButton
   c_wf <- reactiveValues(wf_selected = NULL)
@@ -492,13 +503,16 @@ server <- function(input, output, session) {
         updateSearch(proxy, keyword = list(global = converted_genes, columns = NULL))
       })
       
+
       # Render the data table
       output$RESULTS <- renderDataTable({
-        # Estrai i risultati da 'res' e crea un dataframe
+        # create a dataframe from the DE results
         res_df <- data.frame(
-          Gene = rownames(current_dds.res), 
-          Log2FC = current_dds.res$log2FoldChange,
-          PValue = current_dds.res$pvalue
+          Gene = rownames(current_dds.shrink_res_df), 
+          Symbol = current_dds.shrink_res_df$symbol, 
+          Log2FC = current_dds.shrink_res_df$log2FoldChange,
+          PValue = current_dds.shrink_res_df$pvalue,
+          PValueAdj = current_dds.shrink_res_df$padj
           # add your favorite columns
         )
         
@@ -507,6 +521,7 @@ server <- function(input, output, session) {
                   extensions = 'Buttons',
                   filter = "top",
                   options = list(
+                    scrollX=TRUE,
                     scrollY = "500px",  # Altezza massima della tabella
                     scrollCollapse = TRUE,
                     paging = FALSE,
@@ -534,14 +549,22 @@ server <- function(input, output, session) {
                   ))
       }, width = "100%")
       
-      
+      #create the named vector to be used to populate the select input
+      # we will have only genes that have a Gene Symbol!
+      current_dds.ens_symbol_res <- current_dds.shrink_res_df %>% filter(!is.na(symbol) & symbol != "" ) %>% dplyr::pull(gene_id)
+      names(current_dds.ens_symbol_res) <- current_dds.shrink_res_df %>% filter(!is.na(symbol) & symbol != "" ) %>% dplyr::pull(symbol)
+
       observe({
-        updateSelectInput(session, "selected_gene", choices = rownames(current_dds))
+        # updateSelectInput(session, "selected_gene", choices = rownames(current_dds))
+        # updateSelectInput(session, "selected_gene", choices = current_dds.shrink_res_df$symbol)
+        # updateSelectizeInput(session, "selected_gene", choices = current_dds.shrink_res_df$symbol)
+        updateSelectizeInput(session, "selected_gene", choices = current_dds.ens_symbol_res)
       })
       
       observeEvent(input$selected_gene, {
         req(input$selected_gene)
-        gene_boxplot <- generateGeneBoxplot(current_dds, input$selected_gene)
+        # browser()
+        gene_boxplot <- generateGeneBoxplot(current_dds.vsd, input$selected_gene, current_variable, ref_state, state_2)
         
         output$GENE_BOXPLOT <- renderPlot({
           gene_boxplot
@@ -630,7 +653,7 @@ server <- function(input, output, session) {
                          "PCA" = pca_plot,
                          "Volcano Plot" = volcano_plot,
                          "Correlation Heatmap" = heatmap2,
-                         "Box Plot" = generateGeneBoxplot(current_dds, input$selected_gene),
+                         "Box Plot" = generateGeneBoxplot(current_dds.vsd, input$selected_gene, current_variable, ref_state, state_2),
                          "Signatures Heatmap" = generateHeatmap_genes(counts_matrix, genes_of_interest),
           )
           png(file, width = 1200, height = 800, res = 150)
