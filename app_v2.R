@@ -336,9 +336,22 @@ server <- function(input, output, session) {
   colnames(geneid2symbol_ENSG) <- c("symbol","ensembl_gene_id")
   rm(conversion_tables)
   #########################################################################################################
+  #Get all the scripts from the default analysis script folder
+  file_list <- setNames(as.list(list.files(default_analyses_path, pattern="*.R",full.names=TRUE)),
+                          gsub('\\.R','',list.files(default_analyses_path, pattern="*.R")))
+  #########################################################################################################
+  # Server-side dataset selection to load:
+  # updateSelectizeInput(session = session,
+  #                      "dataset",
+  #                      choices = names(file_list),
+  #                      server = TRUE,
+  #                      options = list(maxOptions = 5,
+  #                                     maxItems = 1))
 
+  # selectizeInput(inputId = "datasets", label = "Select dataset(s)", 
+  #                    choices = names(file_list), selected = NULL, multiple = FALSE)
 
-  # set a reactive value to be used to select the analysis workflow using am actionButton
+  # set a reactive value to be used to select the analysis workflow using an actionButton
   c_wf <- reactiveValues(wf_selected = NULL)
   # source(paste0(base_rna_wrappers,"/RNASEQ_volcano_wrapper_20230302.R"))
   # source(paste0(base_rna_wrappers,"/RNASEQ_list_plots_wrapper_20230302.R"))
